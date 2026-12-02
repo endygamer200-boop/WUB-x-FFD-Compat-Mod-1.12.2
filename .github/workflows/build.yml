@@ -1,0 +1,41 @@
+name: Build mod
+
+# Pon en la carpeta principal del repo: WildUpdateFFDCompat.zip + esta carpeta .github
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Unzip the project
+        run: |
+          set -e
+          ZIP=$(ls WildUpdateFFDCompat*.zip 2>/dev/null | head -n1 || true)
+          if [ -z "$ZIP" ]; then ZIP=$(ls *.zip | head -n1); fi
+          echo "Using $ZIP"
+          rm -rf _build && mkdir _build
+          unzip -q "$ZIP" -d _build
+          DIR=$(dirname "$(find _build -maxdepth 3 -name build.gradle | head -n1)")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon --stacktrace
+
+      - name: Upload the jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: WildUpdateFFDCompat
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
